@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101214">
+<title>CF Timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Phone remote for the CrossFit timer. Android Chrome only (Web Bluetooth). Must be opened over https. */
+:root{--bg:#101214;--panel:#1a1d21;--line:#2b3036;--fg:#eef1f3;--muted:#98a2ab;--accent:#ff4d8d;--ok:#3ddc84;--warn:#ffb020;--bad:#ff4d4d;
+  --f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"Roboto Mono",Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 var(--f)}
+main{max-width:520px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 40px}
+h1{font-size:1.1rem;letter-spacing:.12em;text-transform:uppercase;margin:4px 0 14px;display:flex;align-items:center;gap:10px}
+h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
+h1 .dot.on{background:var(--ok)}
+h1 small{margin-left:auto;font-size:.8rem;color:var(--muted);letter-spacing:0;text-transform:none}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+button{font:600 1rem var(--f);color:var(--fg);background:#262b31;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-height:48px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.4}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.sel{border-color:var(--accent);color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.clock{font:700 clamp(3.6rem,22vw,6.5rem)/1 var(--mono);text-align:center;letter-spacing:.02em;margin:6px 0 4px;transition:color .2s}
+.state{text-align:center;color:var(--muted);font-size:.95rem;min-height:1.4em}
+.big{width:100%;font-size:1.4rem;min-height:72px;border-radius:999px;margin-top:12px}
+.set{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.unit{display:grid;grid-template-columns:48px 1fr 48px;gap:6px;align-items:center}
+.unit output{font:700 2.2rem var(--mono);text-align:center}
+.unit label{grid-column:1/4;text-align:center;color:var(--muted);font-size:.8rem}
+.colon{font:700 2rem var(--mono);color:var(--muted)}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.preset{display:flex;flex-direction:column;gap:2px;padding:10px 8px;min-height:64px}
+.preset b{font:700 1.3rem var(--mono)}
+.preset span{font-size:.72rem;color:var(--muted)}
+.preset.empty b{color:var(--muted)}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.colors label{display:flex;align-items:center;gap:10px;background:#20242a;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.9rem}
+input[type=color]{width:40px;height:34px;border:0;background:none;padding:0}
+input[type=text]{font:700 1.4rem var(--mono);width:7.5ch;text-transform:none;background:#20242a;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
+.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
+.err{color:var(--bad)}
+.bat{font:600 .85rem var(--mono)}
+#app.off .needs{opacity:.45;pointer-events:none}
+</style></head>
+<body>
+<main id="app" class="off">
+  <h1><span class="dot" id="dot"></span>CF Timer<small id="bat"></small></h1>
+
+  <section id="connectBox">
+    <div class="row">
+      <button class="primary grow" id="connect">Connect to timer</button>
+    </div>
+    <p class="hint" id="msg">Switch the timer on. Bluetooth must be on on the timer (SEC− and SEC+ together toggles it: "btOn").</p>
+  </section>
+
+  <section class="needs">
+    <div class="clock" id="clock">--:--</div>
+    <div class="state" id="state">not connected</div>
+    <button class="big primary" id="startstop">Start</button>
+    <div class="row" style="margin-top:8px">
+      <button class="grow" id="reset">Reset</button>
+      <button class="grow" id="identify">Find timer</button>
+    </div>
+  </section>
+
+  <section class="needs">
+    <h2>Set time <span style="text-transform:none;letter-spacing:0">(00:00 = stopwatch)</span></h2>
+    <div class="set">
+      <div class="unit"><button data-d="-60">−</button><output id="mm">12</output><button data-d="60">+</button><label>min</label></div>
+      <div class="colon">:</div>
+      <div class="unit"><button data-d="-5">−</button><output id="ss">00</output><button data-d="5">+</button><label>sec</label></div>
+    </div>
+    <button class="big" id="send">Set on timer</button>
+    <p class="hint">Only while the timer is not running – same rule as the buttons.</p>
+  </section>
+
+  <section class="needs">
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+    <p class="hint">Tap = load it on the timer. Long-press = store the time above in this slot (or clear it). On the timer itself: MIN− and MIN+ together steps through them.</p>
+  </section>
+
+  <section class="needs">
+    <h2>Brightness &amp; sound</h2>
+    <div class="row" id="bright">
+      <button class="grow" data-b="0">Low</button><button class="grow" data-b="1">Mid</button><button class="grow" data-b="2">High</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="grow" id="sound">Sound: on</button></div>
+  </section>
+
+  <section class="needs">
+    <h2>Boot message</h2>
+    <div class="row">
+      <input type="text" id="boot" maxlength="8" autocomplete="off" spellcheck="false">
+      <button class="grow" id="bootSend">Save</button>
+    </div>
+    <p class="hint" id="bootHint">Up to 8 characters – longer than 4 scrolls across the display at power-on. Possible on 7 segments: 0–9 A b C c d E F G H h I J L n O o P r S t U u y - and space.</p>
+  </section>
+
+  <section class="needs">
+    <h2>Colours</h2>
+    <div class="colors" id="colors"></div>
+  </section>
+</main>
+<script>
+const SVC="c0ffee00-cf71-4e1a-9b6d-6a7a1e000001", ST="c0ffee00-cf71-4e1a-9b6d-6a7a1e000002",
+      CFG="c0ffee00-cf71-4e1a-9b6d-6a7a1e000003", CMD="c0ffee00-cf71-4e1a-9b6d-6a7a1e000004";
+const PHASES=["Ready","Get ready","Running","Overtime","Finished"];
+const COLOR_NAMES=["Idle","3-2-1","Running","Last 10 s","Overtime","Finish time","Boot text"];
+const ALLOWED=/^[0-9AaBbCcDdEeFfGgHhIiJjLlNnOoPpRrSsTtUuYy\- ]*$/;
+const $=id=>document.getElementById(id);
+let dev=null, cmd=null, st={}, cfg={presets:[],colors:[]}, setSec=720, lastTint=0;
+
+const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+const hex=c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("");
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+
+function msg(t,err){$("msg").textContent=t;$("msg").className="hint"+(err?" err":"")}
+async function send(bytes){ if(!cmd) return; try{ await cmd.writeValueWithResponse(new Uint8Array(bytes)); }catch(e){ msg("Send failed: "+e.message,true); } }
+const u16=v=>[v&255,(v>>8)&255];
+
+async function connect(){
+  if(!navigator.bluetooth){ msg("This browser has no Web Bluetooth. Use Chrome on Android, and open the page over https.",true); return; }
+  try{
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
+    dev.addEventListener("gattserverdisconnected",onDisconnect);
+    await attach();
+  }catch(e){ if(e.name!=="NotFoundError") msg(e.message,true); }
+}
+async function attach(){
+  msg("Connecting…");
+  const server=await dev.gatt.connect();
+  const svc=await server.getPrimaryService(SVC);
+  cmd=await svc.getCharacteristic(CMD);
+  const status=await svc.getCharacteristic(ST);
+  const config=await svc.getCharacteristic(CFG);
+  parseConfig(await config.readValue());
+  parseStatus(await status.readValue());
+  await status.startNotifications();
+  status.addEventListener("characteristicvaluechanged",e=>parseStatus(e.target.value));
+  window._cfg=config;
+  $("app").classList.remove("off"); $("dot").classList.add("on");
+  $("connect").textContent="Connected – "+(dev.name||"timer");
+  msg("Connected. Everything still works on the timer's own buttons.");
+}
+async function onDisconnect(){
+  cmd=null; $("app").classList.add("off"); $("dot").classList.remove("on");
+  $("connect").textContent="Reconnect"; $("state").textContent="not connected";
+  msg("Connection lost – trying again…");
+  for(let i=0;i<5 && dev;i++){
+    try{ await new Promise(r=>setTimeout(r,1500)); await attach(); return; }catch(e){}
+  }
+  msg("Timer not found. Is it on, with Bluetooth on (SEC− and SEC+)?",true);
+}
+async function reloadConfig(){ if(window._cfg) parseConfig(await window._cfg.readValue()); }
+
+function parseStatus(v){
+  st={phase:v.getUint8(0),secs:v.getUint16(1,true),minus:v.getUint8(3),set:v.getUint16(4,true),finish:v.getUint16(6,true),
+      mv:v.getUint16(8,true),bright:v.getUint8(10),flags:v.getUint8(11),tint:v.getUint8(12)};
+  const clock=$("clock");
+  clock.textContent=(st.minus?"-":"")+fmt(st.secs);
+  const c=cfg.colors[st.tint]; if(c) clock.style.color=hex(c);
+  let s=PHASES[st.phase]||"";
+  if(st.phase===0) s=st.set===0?"Stopwatch ready":"Ready · set "+fmt(st.set);
+  if(st.phase===2&&(st.flags&2)) s="Stopwatch running";
+  if(st.phase===4) s="Finished in "+fmt(st.finish);
+  $("state").textContent=s;
+  const running=st.phase===1||st.phase===2||st.phase===3;
+  $("startstop").textContent=running?"Stop":st.phase===4?"Back to set time":"Start";
+  $("send").disabled=running;
+  if(st.mv>1000){ const p=Math.max(0,Math.min(100,Math.round((st.mv-3300)/(4150-3300)*100))); $("bat").textContent="🔋 "+p+" %"; }
+  document.querySelectorAll("#bright button").forEach(b=>b.classList.toggle("sel",+b.dataset.b===st.bright));
+  $("sound").textContent="Sound: "+((st.flags&1)?"on":"off");
+  if(st.phase===0 && !editing){ setSec=st.set; showSet(); }
+}
+let editing=false, editTimer=null;
+function parseConfig(v){
+  cfg.presets=[]; for(let i=0;i<6;i++) cfg.presets.push(v.getUint16(1+2*i,true));
+  const bootLen=v.getUint8(0)>=2?8:4;          // protocol v2: 8-character boot text
+  cfg.boot=String.fromCharCode(...Array.from({length:bootLen},(_,i)=>v.getUint8(13+i))).trimEnd();
+  const co=13+bootLen;
+  cfg.colors=[]; for(let i=0;i<7;i++) cfg.colors.push([0,1,2].map(k=>v.getUint8(co+3*i+k)));
+  renderPresets(); renderColors(); $("boot").value=cfg.boot;
+}
+function showSet(){ $("mm").textContent=String(Math.floor(setSec/60)).padStart(2,"0"); $("ss").textContent=String(setSec%60).padStart(2,"0"); }
+
+function renderPresets(){
+  const box=$("presets"); box.innerHTML="";
+  cfg.presets.forEach((p,i)=>{
+    const b=document.createElement("button");
+    const empty=p===0xFFFF;
+    b.className="preset"+(empty?" empty":"");
+    b.innerHTML=`<span>P${i+1}</span><b>${empty?"–":p===0?"Stopw.":fmt(p)}</b>`;
+    let t=null, long=false;
+    b.addEventListener("pointerdown",()=>{long=false;t=setTimeout(async()=>{long=true;
+      const what=confirm(`Store ${fmt(setSec)} in P${i+1}?\n(Cancel = clear this slot)`);
+      await send([0x08,i,...u16(what?setSec:0xFFFF)]); await reloadConfig();},600)});
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(t)));
+    b.addEventListener("click",()=>{ if(long||empty) return; setSec=p; showSet(); send([0x01,...u16(p)]); });
+    box.appendChild(b);
+  });
+}
+function renderColors(){
+  const box=$("colors"); box.innerHTML="";
+  cfg.colors.forEach((c,i)=>{
+    const l=document.createElement("label");
+    l.innerHTML=`<input type="color" value="${hex(c)}"><span>${COLOR_NAMES[i]}</span>`;
+    l.querySelector("input").addEventListener("change",async e=>{ await send([0x07,i,...rgb(e.target.value)]); await reloadConfig(); });
+    box.appendChild(l);
+  });
+}
+
+$("connect").onclick=()=>{ if(dev&&!dev.gatt.connected) attach().catch(e=>msg(e.message,true)); else if(!dev) connect(); };
+$("startstop").onclick=()=>send([0x02]);
+$("reset").onclick=()=>send([0x03]);
+$("identify").onclick=()=>send([0x09]);
+document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>{
+  editing=true; clearTimeout(editTimer); editTimer=setTimeout(()=>editing=false,8000);
+  const d=+b.dataset.d; let v=setSec+d;
+  if(Math.abs(d)===60){ const m=Math.floor(setSec/60)+(d>0?1:-1); v=Math.max(0,Math.min(99,m))*60+setSec%60; }
+  setSec=Math.max(0,Math.min(5999,v)); showSet();
+});
+$("send").onclick=()=>{ editing=false; send([0x01,...u16(setSec)]); };
+document.querySelectorAll("#bright button").forEach(b=>b.onclick=()=>send([0x04,+b.dataset.b]));
+$("sound").onclick=()=>send([0x05,(st.flags&1)?0:1]);
+$("boot").addEventListener("input",e=>{ const ok=ALLOWED.test(e.target.value); $("bootHint").className="hint"+(ok?"":" err"); $("bootSend").disabled=!ok; });
+$("bootSend").onclick=async()=>{ const t=$("boot").value.slice(0,8)||" "; await send([0x06,...[...t].map(c=>c.charCodeAt(0))]); await reloadConfig(); };
+showSet();
+if(!window.isSecureContext) msg("Open this page over https (e.g. GitHub Pages) – Web Bluetooth is blocked otherwise.",true);
+</script>
+</body></html>
