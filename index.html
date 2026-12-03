@@ -1,133 +1,274 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101214">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>CF Timer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-/* Phone remote for the CrossFit timer. Android Chrome only (Web Bluetooth). Must be opened over https. */
-:root{--bg:#101214;--panel:#1a1d21;--line:#2b3036;--fg:#eef1f3;--muted:#98a2ab;--accent:#ff4d8d;--ok:#3ddc84;--warn:#ffb020;--bad:#ff4d4d;
-  --f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"Roboto Mono",Consolas,monospace}
+/* Remote for the CrossFit timer. Android Chrome (Web Bluetooth), https only.
+   Design: calm, system-like (iOS Clock / Settings), one accent colour (her pink). */
+:root{
+  --bg:#F2F2F7; --card:#FFFFFF; --text:#1C1C1E; --sub:#8A8A8E; --sep:rgba(60,60,67,.14);
+  --fill:#EBEBF0; --accent:#E0457B; --accent-soft:rgba(224,69,123,.12);
+  --stop:#E5484D; --stop-soft:rgba(229,72,77,.12); --ok:#34C759; --track:rgba(60,60,67,.09);
+  --amber:#FF9F0A; --gold:#C9A227; --amber-text:#B86E00; --gold-text:#8F7414; --swatch-edge:rgba(60,60,67,.30);
+  --f:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#000000; --card:#1C1C1E; --text:#F2F2F7; --sub:#8E8E93; --sep:rgba(84,84,88,.55);
+  --fill:#2C2C2E; --accent:#F0679A; --accent-soft:rgba(240,103,154,.16);
+  --stop:#FF6961; --stop-soft:rgba(255,105,97,.16); --track:rgba(235,235,245,.10);
+  --amber:#FFB340; --gold:#E0B84A; --amber-text:#FFB340; --gold-text:#E0B84A; --swatch-edge:rgba(235,235,245,.30);
+}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 var(--f)}
-main{max-width:520px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 40px}
-h1{font-size:1.1rem;letter-spacing:.12em;text-transform:uppercase;margin:4px 0 14px;display:flex;align-items:center;gap:10px}
-h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
-h1 .dot.on{background:var(--ok)}
-h1 small{margin-left:auto;font-size:.8rem;color:var(--muted);letter-spacing:0;text-transform:none}
-section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
-h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
-button{font:600 1rem var(--f);color:var(--fg);background:#262b31;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-height:48px}
-button:active{transform:scale(.98)}
-button:disabled{opacity:.4}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.sel{border-color:var(--accent);color:var(--accent)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.grow{flex:1}
-.clock{font:700 clamp(3.6rem,22vw,6.5rem)/1 var(--mono);text-align:center;letter-spacing:.02em;margin:6px 0 4px;transition:color .2s}
-.state{text-align:center;color:var(--muted);font-size:.95rem;min-height:1.4em}
-.big{width:100%;font-size:1.4rem;min-height:72px;border-radius:999px;margin-top:12px}
-.set{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
-.unit{display:grid;grid-template-columns:48px 1fr 48px;gap:6px;align-items:center}
-.unit output{font:700 2.2rem var(--mono);text-align:center}
-.unit label{grid-column:1/4;text-align:center;color:var(--muted);font-size:.8rem}
-.colon{font:700 2rem var(--mono);color:var(--muted)}
-.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.preset{display:flex;flex-direction:column;gap:2px;padding:10px 8px;min-height:64px}
-.preset b{font:700 1.3rem var(--mono)}
-.preset span{font-size:.72rem;color:var(--muted)}
-.preset.empty b{color:var(--muted)}
-.colors{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.colors label{display:flex;align-items:center;gap:10px;background:#20242a;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.9rem}
-input[type=color]{width:40px;height:34px;border:0;background:none;padding:0}
-input[type=text]{font:700 1.4rem var(--mono);width:7.5ch;text-transform:none;background:#20242a;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
-.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
-.err{color:var(--bad)}
-.bat{font:600 .85rem var(--mono)}
-#app.off .needs{opacity:.45;pointer-events:none}
+html,body{margin:0;background:var(--bg);color:var(--text);font:17px/1.35 var(--f);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:460px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;height:44px}
+header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-.015em}
+.status{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--sub)}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--sub);opacity:.5}
+.on .status .dot{background:var(--ok);opacity:1}
+.battery{display:none;align-items:center;gap:5px;font-variant-numeric:tabular-nums;margin-right:6px}
+.on .battery.known{display:flex}
+.battery .body{position:relative;width:22px;height:11px;border:1px solid var(--sub);border-radius:3px;padding:1px}
+.battery .body::after{content:"";position:absolute;right:-3px;top:3px;width:2px;height:4px;border-radius:0 1px 1px 0;background:var(--sub)}
+.battery .lvl{display:block;height:100%;border-radius:1px;background:var(--text)}
+
+/* ring + time */
+.hero{display:grid;place-items:center;margin:20px 0 6px}
+.ring{position:relative;width:min(78vw,300px);aspect-ratio:1}
+.ring>svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3.5}
+.ring .track{stroke:var(--track)}
+.ring .arc{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .4s linear,stroke .3s}
+.ring .inner{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px}
+.time{font-size:min(17vw,68px);font-weight:200;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.time.dim{opacity:.18}
+.time.count{font-size:120px;font-weight:200;color:var(--accent)}
+.state{font-size:15px;color:var(--sub);min-height:20px}
+.state.warn{color:var(--amber-text)} .state.over{color:var(--stop)} .state.done{color:var(--gold-text)}
+.check{display:none;width:22px;height:22px;margin:0 auto 4px;color:var(--gold-text)}
+.finished .check{display:block}
+
+/* round controls, iOS Clock style */
+.controls{display:flex;justify-content:space-between;align-items:center;margin:12px 8px 20px}
+.round{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:500;position:relative;transition:transform .08s}
+.round::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px solid var(--bg)}
+.round:active{transform:scale(.96)}
+.round.secondary{background:var(--fill);color:var(--text)}
+.round.go{background:var(--accent-soft);color:var(--accent)}
+.round.stop{background:var(--stop-soft);color:var(--stop)}
+.find{height:44px;padding:0 10px;display:flex;align-items:center;gap:6px;color:var(--sub);font-size:15px}
+.find svg{width:16px;height:16px}
+.find:active{opacity:.6}
+.connect{display:block;width:100%;height:52px;border-radius:14px;background:var(--accent);color:#fff;font-weight:600;margin:10px 0 12px}
+.note{font-size:13px;color:var(--sub);text-align:center;margin:0 16px 20px}
+.note:empty{display:none}
+.note.err{color:var(--stop)}
+
+/* grouped lists */
+h2{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);margin:26px 16px 7px}
+.group{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 16px;gap:12px;position:relative;width:100%;text-align:left}
+.row+.row::before,.list>.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.row .label{flex:none}
+.foot{font-size:13px;color:var(--sub);margin:7px 16px 0}
+.chev{width:8px;height:13px;flex:none;color:var(--sub);transition:transform .2s}
+
+/* time setter */
+.setter{display:flex;justify-content:center;gap:40px;padding:16px 16px 8px}
+.unit{display:flex;flex-direction:column;align-items:center;gap:8px}
+.unit .lbl{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
+.unit .num{font-size:44px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;transition:color .2s}
+.locked .unit .num{color:var(--sub)}
+.stepper{display:flex;background:var(--fill);border-radius:10px;overflow:hidden}
+.stepper button{width:56px;height:40px;font-size:22px;line-height:1;color:var(--text)}
+.stepper button+button{border-left:.5px solid var(--sep)}
+.stepper button:active{background:var(--sep)}
+.text-btn{color:var(--accent);font-weight:500;height:44px}
+.text-btn:disabled{color:var(--sub);opacity:.6;cursor:default}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper button:disabled:active{background:none}
+.setrow{justify-content:center}
+
+/* presets */
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.chip{height:40px;border-radius:20px;background:var(--fill);font-size:15px;font-variant-numeric:tabular-nums}
+.chip.cur{background:var(--accent-soft);color:var(--accent);font-weight:500}
+.chip.empty{color:var(--sub)}
+
+/* segmented control + switch */
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.seg button{min-width:56px;height:30px;border-radius:7px;font-size:14px;color:var(--text)}
+.seg button.sel{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:500}
+@media (prefers-color-scheme:dark){.seg button.sel{background:#636366}}
+.switch{width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.switch[aria-checked="true"]{background:var(--ok)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+/* greeting + colours */
+.boot{flex:1;min-width:0;text-align:right;border:0;background:none;font-variant-numeric:tabular-nums;letter-spacing:.06em;color:var(--sub);caret-color:var(--accent);padding:6px 0}
+.boot:focus{color:var(--text)}
+.pencil{width:14px;height:14px;color:var(--sub);flex:none;margin-left:-4px}
+.boot::placeholder{color:var(--sub)}
+.boot:focus{outline:none}
+.boot.bad{color:var(--stop)}
+.swatch{position:relative;width:28px;height:28px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px var(--swatch-edge);flex:none}
+.swatch input{position:absolute;inset:-8px;width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer;opacity:0}
+.list{display:none}
+.list.open{display:block}
+.toggle-row[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.danger{color:var(--stop)}
+
+/* sheet (long-press on a preset) */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.scrim.show{display:flex}
+.sheet{width:100%;max-width:460px;padding:0 8px calc(8px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sheet .group{border-radius:14px}
+.sheet .title{font-size:13px;color:var(--sub);text-align:center;padding:14px 16px 12px}
+.sheet .row{justify-content:center;min-height:56px;font-size:17px;color:var(--accent)}
+.sheet .row.danger{color:var(--stop)}
+.sheet .cancel{margin-top:8px;font-weight:600}
+
+/* disconnected state: only ring + Connect */
+#app:not(.on) .needs,#app:not(.on) .controls{display:none}
+#app:not(.on){display:flex;flex-direction:column;min-height:100dvh}
+#app:not(.on) .hero{margin-top:auto;margin-bottom:auto}
+#app:not(.on) .connect{margin-top:24px}
+#app.on .connect{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
-<main id="app" class="off">
-  <h1><span class="dot" id="dot"></span>CF Timer<small id="bat"></small></h1>
-
-  <section id="connectBox">
-    <div class="row">
-      <button class="primary grow" id="connect">Connect to timer</button>
+<main id="app">
+  <header>
+    <h1>Timer</h1>
+    <div class="status">
+      <span class="battery" id="battery" aria-label="Timer battery"><span class="body"><span class="lvl" id="batlvl"></span></span><span id="bat"></span></span>
+      <span class="dot"></span><span id="conn">Not connected</span>
     </div>
-    <p class="hint" id="msg">Switch the timer on. Bluetooth must be on on the timer (SEC− and SEC+ together toggles it: "btOn").</p>
+  </header>
+
+  <section class="hero">
+    <div class="ring" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="46"/><circle class="arc" id="arc" cx="50" cy="50" r="46"/></svg>
+      <div class="inner">
+        <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="time dim" id="clock" role="timer" aria-live="off">00:00</div>
+        <div class="state" id="state"></div>
+      </div>
+    </div>
   </section>
 
-  <section class="needs">
-    <div class="clock" id="clock">--:--</div>
-    <div class="state" id="state">not connected</div>
-    <button class="big primary" id="startstop">Start</button>
-    <div class="row" style="margin-top:8px">
-      <button class="grow" id="reset">Reset</button>
-      <button class="grow" id="identify">Find timer</button>
-    </div>
-  </section>
+  <div class="controls">
+    <button class="round secondary" id="reset">Reset</button>
+    <button class="find" id="identify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2l3-2.5v9L4.5 10h-2z" fill="currentColor"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>Find timer</button>
+    <button class="round go" id="startstop">Start</button>
+  </div>
+  <button class="connect" id="connect">Connect</button>
+  <p class="note" id="msg">Switch the timer on, then connect.</p>
 
-  <section class="needs">
-    <h2>Set time <span style="text-transform:none;letter-spacing:0">(00:00 = stopwatch)</span></h2>
-    <div class="set">
-      <div class="unit"><button data-d="-60">−</button><output id="mm">12</output><button data-d="60">+</button><label>min</label></div>
-      <div class="colon">:</div>
-      <div class="unit"><button data-d="-5">−</button><output id="ss">00</output><button data-d="5">+</button><label>sec</label></div>
+  <div class="needs">
+    <h2>Time</h2>
+    <div class="group">
+      <div class="setter">
+        <div class="unit">
+          <div class="lbl">Min</div>
+          <div class="num" id="mm">12</div>
+          <div class="stepper"><button data-d="-60" aria-label="Minus one minute">−</button><button data-d="60" aria-label="Plus one minute">+</button></div>
+        </div>
+        <div class="unit">
+          <div class="lbl">Sec</div>
+          <div class="num" id="ss">00</div>
+          <div class="stepper"><button data-d="-5" aria-label="Minus five seconds">−</button><button data-d="5" aria-label="Plus five seconds">+</button></div>
+        </div>
+      </div>
+      <div class="row setrow"><button class="text-btn" id="send">Set on timer</button></div>
     </div>
-    <button class="big" id="send">Set on timer</button>
-    <p class="hint">Only while the timer is not running – same rule as the buttons.</p>
-  </section>
+    <p class="foot" id="timeFoot">Set 00:00 to use it as a stopwatch.</p>
 
-  <section class="needs">
     <h2>Presets</h2>
-    <div class="presets" id="presets"></div>
-    <p class="hint">Tap = load it on the timer. Long-press = store the time above in this slot (or clear it). On the timer itself: MIN− and MIN+ together steps through them.</p>
-  </section>
+    <div class="group"><div class="presets" id="presets"></div></div>
+    <p class="foot">Tap to use. Press and hold to save or clear.</p>
 
-  <section class="needs">
-    <h2>Brightness &amp; sound</h2>
-    <div class="row" id="bright">
-      <button class="grow" data-b="0">Low</button><button class="grow" data-b="1">Mid</button><button class="grow" data-b="2">High</button>
+    <h2>Timer</h2>
+    <div class="group">
+      <div class="row"><span class="label">Brightness</span>
+        <div class="seg" id="bright"><button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button></div>
+      </div>
+      <div class="row"><span class="label">Sound</span><button class="switch" id="sound" role="switch" aria-checked="true" aria-label="Sound"></button></div>
+      <div class="row"><label class="label" for="boot">Greeting</label>
+        <input class="boot" id="boot" maxlength="8" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Edit" aria-describedby="bootHint">
+        <svg class="pencil" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-2.6L10.8 3.2a1.3 1.3 0 0 1 1.9 0l.1.1a1.3 1.3 0 0 1 0 1.9L5.6 12.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      </div>
     </div>
-    <div class="row" style="margin-top:8px"><button class="grow" id="sound">Sound: on</button></div>
-  </section>
+    <p class="foot" id="bootHint">The greeting is shown on the timer at power-on – up to 8 letters, e.g. HALIHALO.</p>
 
-  <section class="needs">
-    <h2>Boot message</h2>
-    <div class="row">
-      <input type="text" id="boot" maxlength="8" autocomplete="off" spellcheck="false">
-      <button class="grow" id="bootSend">Save</button>
+    <h2>Display</h2>
+    <div class="group">
+      <button class="row toggle-row" id="colorsToggle" aria-expanded="false" aria-controls="colors">
+        <span class="label">LED colours</span>
+        <svg class="chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5 1.5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="list" id="colors"></div>
     </div>
-    <p class="hint" id="bootHint">Up to 8 characters – longer than 4 scrolls across the display at power-on. Possible on 7 segments: 0–9 A b C c d E F G H h I J L n O o P r S t U u y - and space.</p>
-  </section>
+    <p class="foot">The colours of the timer's own display, one per state.</p>
 
-  <section class="needs">
-    <h2>Colours</h2>
-    <div class="colors" id="colors"></div>
-  </section>
+    <div class="group" style="margin-top:28px">
+      <button class="row danger" id="disconnect">Disconnect</button>
+    </div>
+    <p class="foot">Everything also works on the timer's own buttons.</p>
+  </div>
 </main>
+
+<div class="scrim" id="scrim">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="group">
+      <div class="title" id="sheetTitle">Preset</div>
+      <button class="row" id="sheetSave">Save here</button>
+      <button class="row danger" id="sheetClear">Clear preset</button>
+    </div>
+    <div class="group cancel"><button class="row" id="sheetCancel">Cancel</button></div>
+  </div>
+</div>
 <script>
 const SVC="c0ffee00-cf71-4e1a-9b6d-6a7a1e000001", ST="c0ffee00-cf71-4e1a-9b6d-6a7a1e000002",
       CFG="c0ffee00-cf71-4e1a-9b6d-6a7a1e000003", CMD="c0ffee00-cf71-4e1a-9b6d-6a7a1e000004";
-const PHASES=["Ready","Get ready","Running","Overtime","Finished"];
-const COLOR_NAMES=["Idle","3-2-1","Running","Last 10 s","Overtime","Finish time","Boot text"];
+const COLOR_NAMES=["Idle","Get ready","Running","Last 10 seconds","Overtime","Finish time","Greeting"];
 const ALLOWED=/^[0-9AaBbCcDdEeFfGgHhIiJjLlNnOoPpRrSsTtUuYy\- ]*$/;
 const $=id=>document.getElementById(id);
-let userClosed=false;
-let dev=null, cmd=null, st={}, cfg={presets:[],colors:[]}, setSec=720, lastTint=0;
+const CIRC=2*Math.PI*46;
+let userClosed=false, dev=null, cmd=null, st={}, cfg={presets:[],colors:[]}, setSec=720, editing=false, editTimer=null, sheetSlot=-1;
 
 const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 const hex=c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("");
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-
-function msg(t,err){$("msg").textContent=t;$("msg").className="hint"+(err?" err":"")}
-async function send(bytes){ if(!cmd) return; try{ await cmd.writeValueWithResponse(new Uint8Array(bytes)); }catch(e){ msg("Send failed: "+e.message,true); } }
 const u16=v=>[v&255,(v>>8)&255];
+const arc=$("arc"); arc.style.strokeDasharray=CIRC;
 
+function msg(t,err){ $("msg").textContent=t||""; $("msg").className="note"+(err?" err":""); }
+async function send(bytes){ if(!cmd) return; try{ await cmd.writeValueWithResponse(new Uint8Array(bytes)); }catch(e){ msg("Couldn't send – "+e.message,true); } }
+
+function setConnected(on){
+  $("app").classList.toggle("on",on);
+  $("conn").textContent=on?"Connected":"Not connected";
+  if(on){ msg(""); $("clock").classList.remove("dim"); return; }
+  $("clock").textContent="00:00"; $("clock").classList.add("dim");
+  setState("",null); setRing(0,"transparent");
+  if(!$("msg").textContent) msg("Switch the timer on, then connect.");
+}
 async function connect(){
-  if(!navigator.bluetooth){ msg("This browser has no Web Bluetooth. Use Chrome on Android, and open the page over https.",true); return; }
+  if(!navigator.bluetooth){ msg("Open this page in Chrome on Android.",true); return; }
   try{
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
     dev.addEventListener("gattserverdisconnected",onDisconnect);
@@ -145,90 +286,112 @@ async function attach(){
   parseStatus(await status.readValue());
   await status.startNotifications();
   status.addEventListener("characteristicvaluechanged",e=>parseStatus(e.target.value));
-  window._cfg=config;
-  $("app").classList.remove("off"); $("dot").classList.add("on");
-  userClosed=false;
-  $("connect").textContent="Disconnect";
-  $("connect").classList.remove("primary");
-  msg("Connected to "+(dev.name||"timer")+". Everything still works on the timer's own buttons.");
+  window._cfg=config; userClosed=false;
+  setConnected(true);
 }
 async function onDisconnect(){
-  cmd=null; $("app").classList.add("off"); $("dot").classList.remove("on");
-  $("connect").textContent="Connect to timer"; $("connect").classList.add("primary"); $("state").textContent="not connected";
-  if(userClosed){ msg("Disconnected. The timer keeps working on its own buttons."); return; }
-  $("connect").textContent="Reconnect";
-  msg("Connection lost – trying again…");
+  cmd=null; setConnected(false);
+  if(userClosed){ msg("Disconnected."); return; }
+  msg("Connection lost – reconnecting…");
   for(let i=0;i<5 && dev && !userClosed;i++){
     try{ await new Promise(r=>setTimeout(r,1500)); if(userClosed) return; await attach(); return; }catch(e){}
   }
-  msg("Timer not found. Is it on, with Bluetooth on (SEC− and SEC+)?",true);
+  msg("Timer not found. Is it on, with Bluetooth on?",true);
 }
 async function reloadConfig(){ if(window._cfg) parseConfig(await window._cfg.readValue()); }
+
+function setState(text,cls){ const s=$("state"); s.textContent=text; s.className="state"+(cls?" "+cls:""); $("app").classList.toggle("finished",cls==="done"); }
+function setRing(frac,color){ arc.style.strokeDashoffset=CIRC*(1-Math.max(0,Math.min(1,frac))); arc.style.stroke=color; }
 
 function parseStatus(v){
   st={phase:v.getUint8(0),secs:v.getUint16(1,true),minus:v.getUint8(3),set:v.getUint16(4,true),finish:v.getUint16(6,true),
       mv:v.getUint16(8,true),bright:v.getUint8(10),flags:v.getUint8(11),tint:v.getUint8(12)};
+  const countUp=!!(st.flags&2), running=st.phase===1||st.phase===2||st.phase===3;
   const clock=$("clock");
-  clock.textContent=(st.minus?"-":"")+fmt(st.secs);
-  const c=cfg.colors[st.tint]; if(c) clock.style.color=hex(c);
-  let s=PHASES[st.phase]||"";
-  if(st.phase===0) s=st.set===0?"Stopwatch ready":"Ready · set "+fmt(st.set);
-  if(st.phase===2&&(st.flags&2)) s="Stopwatch running";
-  if(st.phase===4) s="Finished in "+fmt(st.finish);
-  $("state").textContent=s;
-  const running=st.phase===1||st.phase===2||st.phase===3;
-  $("startstop").textContent=running?"Stop":st.phase===4?"Back to set time":"Start";
-  $("send").disabled=running;
-  if(st.mv>1000){ const p=Math.max(0,Math.min(100,Math.round((st.mv-3300)/(4150-3300)*100))); $("bat").textContent="🔋 "+p+" %"; }
-  document.querySelectorAll("#bright button").forEach(b=>b.classList.toggle("sel",+b.dataset.b===st.bright));
-  $("sound").textContent="Sound: "+((st.flags&1)?"on":"off");
+  clock.classList.toggle("count",st.phase===1);
+  // get ready: the timer sends the 3-2-1 digit in secs
+  clock.textContent=st.phase===1?String(st.secs):(st.minus?"−":"")+fmt(st.secs);
+  if(st.phase===0){ setState(st.set===0?"Stopwatch":"Ready",null); setRing(1,"transparent"); }
+  else if(st.phase===1){ setState("Get ready",null); setRing(st.secs/3,"var(--accent)"); }
+  else if(st.phase===2){
+    const warn=st.tint===3;
+    setState(countUp?"Stopwatch":warn?"Last 10 seconds":"Running",warn?"warn":null);
+    // last 10 s: the ring switches to a 10-second scale, so the final countdown is clearly visible
+    setRing(countUp||!st.set?1:warn?st.secs/10:st.secs/st.set,warn?"var(--amber)":"var(--accent)");
+  }
+  else if(st.phase===3){ setState("Overtime","over"); setRing(1,"var(--stop)"); }
+  else { setState(st.set?"Finished · of "+fmt(st.set):"Finished","done"); setRing(1,"var(--gold)"); }
+  const ss=$("startstop");
+  ss.textContent=running?"Stop":st.phase===4?"New":"Start";
+  ss.className="round "+(running?"stop":"go");
+  $("send").disabled=running; document.querySelectorAll(".stepper button").forEach(b=>b.disabled=running); document.body.classList.toggle("locked",running); $("timeFoot").textContent=running?"Stop the timer to set a new time.":"Set 00:00 to use it as a stopwatch.";
+  const b=$("battery");
+  if(st.mv>1000){ const p=Math.max(0,Math.min(100,Math.round((st.mv-3300)/(4150-3300)*100)));
+    $("bat").textContent=p+"%"; $("batlvl").style.width=Math.max(8,p)+"%"; $("batlvl").style.background=p<=20?"var(--stop)":"var(--text)"; b.classList.add("known"); }
+  else b.classList.remove("known");
+  document.querySelectorAll("#bright button").forEach(x=>x.classList.toggle("sel",+x.dataset.b===st.bright));
+  $("sound").setAttribute("aria-checked",(st.flags&1)?"true":"false");
   if(st.phase===0 && !editing){ setSec=st.set; showSet(); }
+  markPreset();
 }
-let editing=false, editTimer=null;
 function parseConfig(v){
   cfg.presets=[]; for(let i=0;i<6;i++) cfg.presets.push(v.getUint16(1+2*i,true));
-  const bootLen=v.getUint8(0)>=2?8:4;          // protocol v2: 8-character boot text
+  const bootLen=v.getUint8(0)>=2?8:4;
   cfg.boot=String.fromCharCode(...Array.from({length:bootLen},(_,i)=>v.getUint8(13+i))).trimEnd();
   const co=13+bootLen;
   cfg.colors=[]; for(let i=0;i<7;i++) cfg.colors.push([0,1,2].map(k=>v.getUint8(co+3*i+k)));
-  renderPresets(); renderColors(); $("boot").value=cfg.boot;
+  renderPresets(); renderColors(); if(document.activeElement!==$("boot")) $("boot").value=cfg.boot;
 }
-function showSet(){ $("mm").textContent=String(Math.floor(setSec/60)).padStart(2,"0"); $("ss").textContent=String(setSec%60).padStart(2,"0"); }
+function showSet(){ $("mm").textContent=String(Math.floor(setSec/60)).padStart(2,"0"); $("ss").textContent=String(setSec%60).padStart(2,"0"); markPreset(); }
+function markPreset(){ document.querySelectorAll(".chip").forEach(b=>b.classList.toggle("cur",+b.dataset.v===setSec)); }
+const presetLabel=p=>p===0xFFFF?"+":p===0?"Stopwatch":(p%60?fmt(p):(p/60)+" min");
 
 function renderPresets(){
   const box=$("presets"); box.innerHTML="";
   cfg.presets.forEach((p,i)=>{
-    const b=document.createElement("button");
-    const empty=p===0xFFFF;
-    b.className="preset"+(empty?" empty":"");
-    b.innerHTML=`<span>P${i+1}</span><b>${empty?"–":p===0?"Stopw.":fmt(p)}</b>`;
+    const b=document.createElement("button"), empty=p===0xFFFF;
+    b.className="chip"+(empty?" empty":""); b.dataset.v=empty?-1:p; b.textContent=presetLabel(p);
+    b.setAttribute("aria-label",empty?`Empty preset ${i+1} – hold to save`:`Preset ${i+1}: ${b.textContent}`);
     let t=null, long=false;
-    b.addEventListener("pointerdown",()=>{long=false;t=setTimeout(async()=>{long=true;
-      const what=confirm(`Store ${fmt(setSec)} in P${i+1}?\n(Cancel = clear this slot)`);
-      await send([0x08,i,...u16(what?setSec:0xFFFF)]); await reloadConfig();},600)});
+    b.addEventListener("pointerdown",()=>{ long=false; t=setTimeout(()=>{ long=true; openSheet(i); },550); });
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(t)));
-    b.addEventListener("click",()=>{ if(long||empty) return; setSec=p; showSet(); send([0x01,...u16(p)]); });
+    b.addEventListener("contextmenu",e=>e.preventDefault());
+    b.addEventListener("click",()=>{ if(long) return; if(empty){ openSheet(i); return; } setSec=p; showSet(); send([0x01,...u16(p)]); });
     box.appendChild(b);
   });
+  markPreset();
 }
+function openSheet(i){
+  sheetSlot=i; const p=cfg.presets[i];
+  $("sheetTitle").textContent=`Preset ${i+1}`+(p===0xFFFF?" · empty":` · ${presetLabel(p)}`);
+  $("sheetSave").textContent=`Save ${setSec===0?"stopwatch":fmt(setSec)} here`;
+  $("sheetClear").style.display=p===0xFFFF?"none":"";
+  $("scrim").classList.add("show"); $("sheetSave").focus();
+}
+function closeSheet(){ $("scrim").classList.remove("show"); sheetSlot=-1; }
+$("sheetSave").onclick=async()=>{ const i=sheetSlot; closeSheet(); await send([0x08,i,...u16(setSec)]); await reloadConfig(); };
+$("sheetClear").onclick=async()=>{ const i=sheetSlot; closeSheet(); await send([0x08,i,...u16(0xFFFF)]); await reloadConfig(); };
+$("sheetCancel").onclick=closeSheet;
+$("scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeSheet(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeSheet(); });
+
 function renderColors(){
   const box=$("colors"); box.innerHTML="";
   cfg.colors.forEach((c,i)=>{
-    const l=document.createElement("label");
-    l.innerHTML=`<input type="color" value="${hex(c)}"><span>${COLOR_NAMES[i]}</span>`;
-    l.querySelector("input").addEventListener("change",async e=>{ await send([0x07,i,...rgb(e.target.value)]); await reloadConfig(); });
-    box.appendChild(l);
+    const r=document.createElement("label"); r.className="row";
+    r.innerHTML=`<span class="label">${COLOR_NAMES[i]}</span><span class="swatch" style="background:${hex(c)}"><input type="color" value="${hex(c)}" aria-label="${COLOR_NAMES[i]} colour"></span>`;
+    r.querySelector("input").addEventListener("change",async e=>{ r.querySelector(".swatch").style.background=e.target.value; await send([0x07,i,...rgb(e.target.value)]); await reloadConfig(); });
+    box.appendChild(r);
   });
 }
+$("colorsToggle").onclick=()=>{ const open=!$("colors").classList.contains("open"); $("colors").classList.toggle("open",open); $("colorsToggle").setAttribute("aria-expanded",open); };
 
-$("connect").onclick=()=>{
-  if(dev&&dev.gatt.connected){ userClosed=true; dev.gatt.disconnect(); return; }   // Disconnect
-  if(dev) attach().catch(e=>msg(e.message,true)); else connect();
-};
+$("connect").onclick=()=>{ if(dev) attach().catch(e=>msg(e.message,true)); else connect(); };
+$("disconnect").onclick=()=>{ if(dev&&dev.gatt.connected){ userClosed=true; dev.gatt.disconnect(); } };
 $("startstop").onclick=()=>send([0x02]);
 $("reset").onclick=()=>send([0x03]);
 $("identify").onclick=()=>send([0x09]);
-document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>{
+document.querySelectorAll(".stepper button").forEach(b=>b.onclick=()=>{
   editing=true; clearTimeout(editTimer); editTimer=setTimeout(()=>editing=false,8000);
   const d=+b.dataset.d; let v=setSec+d;
   if(Math.abs(d)===60){ const m=Math.floor(setSec/60)+(d>0?1:-1); v=Math.max(0,Math.min(99,m))*60+setSec%60; }
@@ -237,9 +400,12 @@ document.querySelectorAll(".unit button").forEach(b=>b.onclick=()=>{
 $("send").onclick=()=>{ editing=false; send([0x01,...u16(setSec)]); };
 document.querySelectorAll("#bright button").forEach(b=>b.onclick=()=>send([0x04,+b.dataset.b]));
 $("sound").onclick=()=>send([0x05,(st.flags&1)?0:1]);
-$("boot").addEventListener("input",e=>{ const ok=ALLOWED.test(e.target.value); $("bootHint").className="hint"+(ok?"":" err"); $("bootSend").disabled=!ok; });
-$("bootSend").onclick=async()=>{ const t=$("boot").value.slice(0,8)||" "; await send([0x06,...[...t].map(c=>c.charCodeAt(0))]); await reloadConfig(); };
-showSet();
-if(!window.isSecureContext) msg("Open this page over https (e.g. GitHub Pages) – Web Bluetooth is blocked otherwise.",true);
+const boot=$("boot");
+boot.addEventListener("input",()=>boot.classList.toggle("bad",!ALLOWED.test(boot.value)));
+async function saveBoot(){ const t=boot.value.slice(0,8); if(!t||!ALLOWED.test(t)||t===cfg.boot) return;
+  await send([0x06,...[...t].map(c=>c.charCodeAt(0))]); await reloadConfig(); }
+boot.addEventListener("change",saveBoot);
+boot.addEventListener("keydown",e=>{ if(e.key==="Enter") boot.blur(); });
+setConnected(false);
 </script>
 </body></html>
