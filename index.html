@@ -115,6 +115,7 @@ const PHASES=["Ready","Get ready","Running","Overtime","Finished"];
 const COLOR_NAMES=["Idle","3-2-1","Running","Last 10 s","Overtime","Finish time","Boot text"];
 const ALLOWED=/^[0-9AaBbCcDdEeFfGgHhIiJjLlNnOoPpRrSsTtUuYy\- ]*$/;
 const $=id=>document.getElementById(id);
+let userClosed=false;
 let dev=null, cmd=null, st={}, cfg={presets:[],colors:[]}, setSec=720, lastTint=0;
 
 const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
@@ -146,15 +147,19 @@ async function attach(){
   status.addEventListener("characteristicvaluechanged",e=>parseStatus(e.target.value));
   window._cfg=config;
   $("app").classList.remove("off"); $("dot").classList.add("on");
-  $("connect").textContent="Connected – "+(dev.name||"timer");
-  msg("Connected. Everything still works on the timer's own buttons.");
+  userClosed=false;
+  $("connect").textContent="Disconnect";
+  $("connect").classList.remove("primary");
+  msg("Connected to "+(dev.name||"timer")+". Everything still works on the timer's own buttons.");
 }
 async function onDisconnect(){
   cmd=null; $("app").classList.add("off"); $("dot").classList.remove("on");
-  $("connect").textContent="Reconnect"; $("state").textContent="not connected";
+  $("connect").textContent="Connect to timer"; $("connect").classList.add("primary"); $("state").textContent="not connected";
+  if(userClosed){ msg("Disconnected. The timer keeps working on its own buttons."); return; }
+  $("connect").textContent="Reconnect";
   msg("Connection lost – trying again…");
-  for(let i=0;i<5 && dev;i++){
-    try{ await new Promise(r=>setTimeout(r,1500)); await attach(); return; }catch(e){}
+  for(let i=0;i<5 && dev && !userClosed;i++){
+    try{ await new Promise(r=>setTimeout(r,1500)); if(userClosed) return; await attach(); return; }catch(e){}
   }
   msg("Timer not found. Is it on, with Bluetooth on (SEC− and SEC+)?",true);
 }
@@ -216,7 +221,10 @@ function renderColors(){
   });
 }
 
-$("connect").onclick=()=>{ if(dev&&!dev.gatt.connected) attach().catch(e=>msg(e.message,true)); else if(!dev) connect(); };
+$("connect").onclick=()=>{
+  if(dev&&dev.gatt.connected){ userClosed=true; dev.gatt.disconnect(); return; }   // Disconnect
+  if(dev) attach().catch(e=>msg(e.message,true)); else connect();
+};
 $("startstop").onclick=()=>send([0x02]);
 $("reset").onclick=()=>send([0x03]);
 $("identify").onclick=()=>send([0x09]);
